@@ -5,7 +5,7 @@ import Card from "@/components/ui/Card";
 import DateFilter from "@/components/ui/DateFilter";
 import { requirePageUser } from "@/lib/auth-helpers";
 import connectDB from "@/lib/db";
-import { REPORTS } from "@/lib/reports";
+import { REPORTS, canOpenReport } from "@/lib/reports";
 import { periodSlug, reportRange } from "@/lib/reports/common";
 import { daysInMonth } from "@/lib/salary";
 import { btnGhost, btnPrimary } from "@/lib/ui";
@@ -23,7 +23,7 @@ export default async function ReportPage({ params, searchParams }) {
   const def = REPORTS[type];
   if (!def) notFound();
   const user = await requirePageUser();
-  if (def.adminOnly && user.role !== "admin") redirect("/reports");
+  if (!canOpenReport(def, user.role)) redirect("/reports");
 
   const sp = await searchParams;
   if (!sp.range) redirect(`/reports/${type}?range=month`); // reports default to "this month"

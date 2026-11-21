@@ -30,7 +30,7 @@ import { fromZonedTime } from "date-fns-tz";
 import { TIMEZONE, dayKey, todayKarachi } from "../src/lib/dates.js";
 import {
   User, Order, Payment, Expense, Supplier, MaterialPurchase, SupplierPayment,
-  Staff, Attendance, StaffAdvance, SalaryPayment, DailyClosing, AuditLog, Settings,
+  Staff, Attendance, StaffAdvance, SalaryPayment, DailyClosing, AuditLog, Settings, PartnerEntry,
 } from "../src/models/index.js";
 
 /* ------------------------------------------------------------------ guards */
@@ -679,6 +679,35 @@ async function main() {
     if (p.net > 0) {
       const exp = await addExpense({ category: "salary", amount: p.net, paidTo: p.s.name, method, note: `Salary ${lastMonth} for ${p.s.name}`, key: payKey, by: managerU, source: { type: "salary", id: sal._id }, when: { createdAt: sal.createdAt, date: sal.date, late: false } });
       sal.expense = exp._id;
+    }
+  }
+
+  /* ----- partner accounts: what each partner spent for the company, payments that landed in each account, one transfer ----- */
+  {
+    const entries = [
+      // [days ago, type, partner, amount, title]
+      [52, "expense", "a", 18500, "Sheesham wood for the bed orders"],
+      [48, "income", "b", 60000, "Ahsan Raza, ORD-0001 advance"],
+      [44, "expense", "b", 9200, "Hardware and fittings"],
+      [41, "income", "a", 45000, "Fatima Noor, ORD-0002 advance"],
+      [37, "expense", "a", 4000, "Polish and varnish"],
+      [33, "expense", "b", 12500, "Loading and transport"],
+      [29, "income", "b", 85000, "Ali Traders, ORD-0006 balance"],
+      [25, "expense", "a", 27000, "Foam and fabric for sofa sets"],
+      [21, "income", "a", 52000, "Zainab Khan, ORD-0007 advance"],
+      [18, "transfer", "b", 30000, "Sending part of the collection to settle up"],
+      [14, "expense", "b", 6500, "Powder coating"],
+      [9, "income", "b", 38000, "Usman Gondal, ORD-0008 part payment"],
+      [6, "expense", "a", 15000, "Machine repair"],
+      [3, "expense", "b", 21000, "Plywood sheets"],
+    ];
+    for (const [ago, type, partner, amount, title] of entries) {
+      const t = entryTimes(addDays(TODAY, -ago), false);
+      await make(
+        PartnerEntry,
+        { type, partner, toPartner: type === "transfer" ? (partner === "a" ? "b" : "a") : undefined, amount, date: t.date, title },
+        { by: partner === "a" ? ownerU : managerU, createdAt: t.createdAt }
+      );
     }
   }
 

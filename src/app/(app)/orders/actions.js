@@ -5,13 +5,13 @@ import { revalidatePath } from "next/cache";
 import connectDB from "@/lib/db";
 import Order from "@/models/Order";
 import { AppError, requireRole } from "@/lib/auth-helpers";
-import { createWithAudit, logAudit } from "@/lib/audit";
+import { createWithAudit, logAudit, updateWithAudit } from "@/lib/audit";
 import { recordPayment } from "@/lib/order-payments";
-import { entryDateFromKey, noonOfKey } from "@/lib/dates";
+import { dayKey, entryDateFromKey, noonOfKey } from "@/lib/dates";
 import { ORDER_TRANSITIONS } from "@/lib/constants";
 import { WRITER_ROLES } from "@/lib/nav";
 import { fieldErrors } from "@/lib/validation/expense";
-import { orderSchema } from "@/lib/validation/order";
+import { orderEditSchema, orderSchema } from "@/lib/validation/order";
 import { uploadExists } from "@/lib/uploads";
 
 async function run(fn) {
@@ -97,6 +97,60 @@ export async function createOrder(input) {
     revalidatePath("/orders");
     revalidatePath("/payments");
     return { ok: true, id: order.id };
+  });
+}
+
+/**
+ * Change an existing order (customer asked for something extra, a price changed...). OWNER ONLY: only the admin may
+ * do this, never the manager. Editable: customer details, items (add / change / remove), discount, delivery date, notes and
+ * photos. NOT editable here: the order date, the payments and the status. The totals are recomputed by the model, the old and
+ * new order are both stored in the audit log, and the new net amount can't drop below what was already received.
+ */
+export async function updateOrder(id, input) {
+  return run(async () => {
+    const user = await requireRole(["admin"]);
+    await connectDB();
+    if (!mongoose.isValidObjectId(id)) throw new AppError("Order not found", 404);
+
+    const order = await Order.findById(id).setOptions({ showVoided: true }).lean();
+    if (!order || order.isVoided) throw new AppError("Order not found", 404);
+    if (order.status === "cancelled") {
+      throw new AppError("A cancelled order can't be edited. Move it back to Pending first.", 409);
+    }
+
+    const parsed = orderEditSchema({ received: order.advanceReceived, orderDate: dayKey(order.orderDate) }).safeParse(input);
+    if (!parsed.success) {
+      const errors = fieldErrors(parsed.error);
+      return { ok: false, error: Object.values(errors)[0], fieldErrors: errors };
+    }
+    const v = parsed.data;
+
+    // Only photos that are new on this order need to be checked (the old ones were checked when they were added).
+    const photos = [...new Set(v.photos)];
+    for (const url of photos.filter((u) => !(order.photos || []).includes(u))) {
+      if (!(await uploadExists(url))) {
+        return { ok: false, error: "A photo was not found. Please add it again.", fieldErrors: { photos: "A photo was not found. Please add it again." } };
+      }
+    }
+
+    const oldDelivery = order.deliveryDate ? dayKey(order.deliveryDate) : "";
+    const updates = {
+      customerName: v.customerName,
+      customerPhone: v.customerPhone || undefined,
+      address: v.address || undefined,
+      items: v.items.map((it) => ({ name: it.name, qty: it.qty, rate: it.rate })),
+      discount: v.discount,
+      notes: v.notes || undefined,
+      photos,
+    };
+    if (v.deliveryDate !== oldDelivery) updates.deliveryDate = v.deliveryDate ? noonOfKey(v.deliveryDate) : undefined;
+
+    // advanceReceived, status and orderDate are deliberately not in `updates`; the model recomputes total/net/balance.
+    const doc = await updateWithAudit(Order, id, updates, user);
+
+    revalidatePath("/", "layout");
+    revalidatePath(`/orders/${id}`);
+    return { ok: true, id, before: order.netAmount, after: doc.netAmount, balance: doc.balance };
   });
 }
 

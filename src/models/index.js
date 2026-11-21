@@ -12,4 +12,5 @@ export { default as SalaryPayment } from "./SalaryPayment.js";
 export { default as DailyClosing } from "./DailyClosing.js";
 export { default as AuditLog } from "./AuditLog.js";
 export { default as Settings } from "./Settings.js";
+export { default as PartnerEntry } from "./PartnerEntry.js";
 export { default as Counter } from "./Counter.js";

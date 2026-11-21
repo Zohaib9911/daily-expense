@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { useResetWhenHidden, useSubmitGuard } from "@/lib/use-submit-guard";
@@ -9,11 +9,11 @@ import { Loader2, Plus, X } from "lucide-react";
 import Card from "@/components/ui/Card";
 import MoneyText from "@/components/ui/MoneyText";
 import PhotoPicker from "@/components/PhotoPicker";
-import { createOrder } from "./actions";
+import { createOrder, updateOrder } from "./actions";
 import { METHOD_LABELS, PAYMENT_METHODS } from "@/lib/constants";
 import { btnGhost, btnPrimary, inputClass } from "@/lib/ui";
 import { formatPKR } from "@/lib/format";
-import { lineTotal, orderSchema } from "@/lib/validation/order";
+import { lineTotal, orderEditSchema, orderSchema } from "@/lib/validation/order";
 import { zodResolver } from "@/lib/zod-resolver";
 
 const digits = (e) => (e.target.value = e.target.value.replace(/\D/g, ""));
@@ -37,12 +37,19 @@ function Label({ htmlFor, children }) {
   );
 }
 
-export default function OrderForm({ today }) {
+/**
+ * New order (default) or, for the OWNER, editing an existing one (mode="edit"): then `initial` holds the saved values,
+ * `received` what the customer already paid, `orderDateKey` the order's day and `originalNet` its net amount before the edit.
+ * In edit mode there is no advance (payments are untouched) and the order date can't be changed.
+ */
+export default function OrderForm({ today, mode = "create", orderId, orderNo, initial, received = 0, orderDateKey = "", originalNet = 0 }) {
+  const editing = mode === "edit";
   const router = useRouter();
   const toast = useToast();
   const guard = useSubmitGuard();
   const [serverError, setServerError] = useState("");
   const [photosBusy, setPhotosBusy] = useState(false); // a photo is still uploading
+  const schema = useMemo(() => (editing ? orderEditSchema({ received, orderDate: orderDateKey }) : orderSchema), [editing, received, orderDateKey]);
 
   const {
     register,
@@ -53,20 +60,22 @@ export default function OrderForm({ today }) {
     reset,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(orderSchema),
-    defaultValues: {
-      customerName: "",
-      customerPhone: "",
-      address: "",
-      items: [emptyItem],
-      discount: "",
-      advance: "",
-      advanceMethod: "cash",
-      orderDate: today,
-      deliveryDate: "",
-      notes: "",
-      photos: [],
-    },
+    resolver: zodResolver(schema),
+    defaultValues: editing
+      ? initial
+      : {
+          customerName: "",
+          customerPhone: "",
+          address: "",
+          items: [emptyItem],
+          discount: "",
+          advance: "",
+          advanceMethod: "cash",
+          orderDate: today,
+          deliveryDate: "",
+          notes: "",
+          photos: [],
+        },
   });
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
@@ -77,20 +86,29 @@ export default function OrderForm({ today }) {
   const total = (items || []).reduce((s, it) => s + (lineTotal({ qty: num(it?.qty), rate: num(it?.rate) }) || 0), 0);
   const discount = num(discountText);
   const net = total - discount;
-  const advance = num(advanceText);
+  const advance = editing ? received : num(advanceText); // editing: what was already paid (unchanged)
   const balance = net - advance;
 
   // Hidden after a successful save (browser Back / Next keeps pages alive): start clean next time.
   useResetWhenHidden(guard, () => {
     setServerError("");
-    reset(); setPhotosBusy(false);
+    if (!editing) {
+      reset();
+      setPhotosBusy(false);
+    }
   });
 
   async function onSubmit(values) {
     setServerError("");
     if (photosBusy) return toast.error("Wait for the photos to finish uploading");
-    const res = await guard.run(() => createOrder(values));
+    const res = await guard.run(() => (editing ? updateOrder(orderId, values) : createOrder(values)));
     if (!res) return; // a second tap while the first save is still running
+    if (res?.ok && editing) {
+      toast.success(res.before === res.after ? "Order updated" : `Order updated: net amount now ${formatPKR(res.after)} (was ${formatPKR(res.before)})`);
+      router.push(`/orders/${orderId}`);
+      router.refresh();
+      return;
+    }
     if (res?.ok) {
       if (res.warning) toast.error("Order saved, but its advance payment was not recorded. Check the order.");
       else toast.success("Order saved");
@@ -111,6 +129,12 @@ export default function OrderForm({ today }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit, () => toast.error("Please check the highlighted fields"))} className="space-y-4" noValidate>
+      {editing && (
+        <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900">
+          You are changing order <span className="font-semibold">{orderNo}</span>. Payments already received stay as they are; the balance is
+          worked out again from the new total. Every change is recorded in the order&apos;s history.
+        </p>
+      )}
       <Card title="Customer" className="space-y-4">
         <div>
           <Label htmlFor="customerName">Customer name</Label>
@@ -194,12 +218,33 @@ export default function OrderForm({ today }) {
           <span className="font-semibold text-slate-900">Net amount</span>
           <span className="text-xl font-bold text-slate-900">{formatPKR(net)}</span>
         </div>
+        {editing && (
+          <div className="rounded-xl bg-slate-50 px-3 py-3 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500">Net amount before this change</span>
+              <span className="font-medium text-slate-900">{formatPKR(originalNet)}</span>
+            </div>
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-slate-500">Change</span>
+              <span className={`font-semibold ${net - originalNet > 0 ? "text-red-600" : net - originalNet < 0 ? "text-green-600" : "text-slate-900"}`}>
+                {net - originalNet > 0 ? "+" : net - originalNet < 0 ? "-" : ""}
+                {formatPKR(Math.abs(net - originalNet))}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-slate-500">Already received</span>
+              <span className="font-medium text-green-600">{formatPKR(received)}</span>
+            </div>
+          </div>
+        )}
+        {!editing && (
         <div>
           <Label htmlFor="advance">Advance received (Rs)</Label>
           <input id="advance" inputMode="numeric" pattern="[0-9]*" autoComplete="off" placeholder="0" className={inputClass} {...register("advance", { onChange: digits })} />
           <Err message={errors.advance?.message} />
         </div>
-        {advance > 0 && (
+        )}
+        {!editing && advance > 0 && (
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium text-slate-700">Advance paid by</legend>
             <div className="grid grid-cols-2 gap-2">
@@ -238,11 +283,18 @@ export default function OrderForm({ today }) {
 
       <Card title="Dates and notes" className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <div className="min-w-0">
-            <Label htmlFor="orderDate">Order date</Label>
-            <input id="orderDate" type="date" max={today} className={inputClass} {...register("orderDate")} />
-            <Err message={errors.orderDate?.message} />
-          </div>
+          {editing ? (
+            <div className="min-w-0">
+              <Label htmlFor="orderDateShown">Order date</Label>
+              <input id="orderDateShown" type="date" value={orderDateKey} readOnly disabled className={`${inputClass} bg-slate-50`} />
+            </div>
+          ) : (
+            <div className="min-w-0">
+              <Label htmlFor="orderDate">Order date</Label>
+              <input id="orderDate" type="date" max={today} className={inputClass} {...register("orderDate")} />
+              <Err message={errors.orderDate?.message} />
+            </div>
+          )}
           <div className="min-w-0">
             <Label htmlFor="deliveryDate">Delivery date</Label>
             <input id="deliveryDate" type="date" className={inputClass} {...register("deliveryDate")} />
@@ -264,7 +316,7 @@ export default function OrderForm({ today }) {
 
       <button type="submit" disabled={isSubmitting || guard.busy || photosBusy} className={`${btnPrimary} min-h-14 w-full text-base`}>
         {(isSubmitting || guard.busy) && <Loader2 size={18} className="animate-spin" />}
-        {isSubmitting || guard.busy ? "Saving..." : photosBusy ? "Uploading photos..." : "Save order"}
+        {isSubmitting || guard.busy ? "Saving..." : photosBusy ? "Uploading photos..." : editing ? "Save changes" : "Save order"}
       </button>
     </form>
   );

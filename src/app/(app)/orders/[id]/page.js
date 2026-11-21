@@ -1,7 +1,7 @@
 import Link from "next/link";
 import mongoose from "mongoose";
 import { notFound } from "next/navigation";
-import { FileText, HandCoins, MessageCircle, Phone, Plus } from "lucide-react";
+import { FileText, HandCoins, MessageCircle, Pencil, Phone, Plus } from "lucide-react";
 import Card from "@/components/ui/Card";
 import MoneyText from "@/components/ui/MoneyText";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -228,6 +228,12 @@ export default async function OrderDetailPage({ params, searchParams }) {
           <MessageCircle size={20} />
           Share on WhatsApp
         </a>
+        {user.role === "admin" && o.status !== "cancelled" && !o.isVoided && (
+          <Link href={`/orders/${id}/edit`} className={`${btnGhost} min-h-12 w-full`}>
+            <Pencil size={20} />
+            Edit order (add items, change price)
+          </Link>
+        )}
         <Link href={`/orders/${id}/invoice`} className={`${btnGhost} min-h-12 w-full`}>
           <FileText size={20} />
           Invoice / Print

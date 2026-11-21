@@ -38,6 +38,8 @@ export default function SettingsForm({ initial }) {
   const guard = useSubmitGuard();
   const [v, setV] = useState({
     shopName: initial.shopName,
+    partnerAName: initial.partnerAName,
+    partnerBName: initial.partnerBName,
     receiptRequiredAbove: String(initial.receiptRequiredAbove),
     approvalRequiredAbove: String(initial.approvalRequiredAbove),
     openingCashBalance: String(initial.openingCashBalance),
@@ -83,6 +85,15 @@ export default function SettingsForm({ initial }) {
         <Field id="shopName" label="Shop name" error={errors.shopName} hint="Shown in the sidebar and in the invoices you share.">
           <input id="shopName" value={v.shopName} onChange={set("shopName")} maxLength={60} autoComplete="off" className={inputClass} aria-invalid={!!errors.shopName} />
         </Field>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field id="partnerAName" label="Partner 1 name" error={errors.partnerAName} hint="Used in the Partner Accounts tab.">
+            <input id="partnerAName" value={v.partnerAName} onChange={set("partnerAName")} maxLength={40} autoComplete="off" className={inputClass} aria-invalid={!!errors.partnerAName} />
+          </Field>
+          <Field id="partnerBName" label="Partner 2 name" error={errors.partnerBName} hint="Old entries follow the new name.">
+            <input id="partnerBName" value={v.partnerBName} onChange={set("partnerBName")} maxLength={40} autoComplete="off" className={inputClass} aria-invalid={!!errors.partnerBName} />
+          </Field>
+        </div>
 
         <Field
           id="receiptRequiredAbove"

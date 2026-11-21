@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { authErrorResponse, requireAuth } from "@/lib/auth-helpers";
 import connectDB from "@/lib/db";
 import { formatDateTime } from "@/lib/dates";
-import { REPORTS } from "@/lib/reports";
+import { REPORTS, canOpenReport } from "@/lib/reports";
 import { periodSlug, reportRange } from "@/lib/reports/common";
 import { reportToExcel } from "@/lib/reports/excel";
 import { reportToPdf } from "@/lib/reports/pdf";
@@ -26,7 +26,7 @@ export async function GET(req, { params }) {
   const { type } = await params;
   const def = REPORTS[type];
   if (!def) return NextResponse.json({ error: "Unknown report" }, { status: 404 });
-  if (def.adminOnly && user.role !== "admin") return NextResponse.json({ error: "Only the owner can open this report" }, { status: 403 });
+  if (!canOpenReport(def, user.role)) return NextResponse.json({ error: def.adminOnly ? "Only the owner can open this report" : "You can't open this report" }, { status: 403 });
 
   const sp = new URL(req.url).searchParams;
   const format = sp.get("format");

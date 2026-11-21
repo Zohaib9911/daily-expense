@@ -40,16 +40,31 @@ export const itemSchema = z.object({
 
 export const lineTotal = (it) => Math.round(Number(it.qty) * Number(it.rate));
 
+// Fields shared by creating and editing an order.
+const customerNameField = z.string().trim().min(2, "Enter the customer's name").max(80, "Keep this under 80 characters");
+const customerPhoneField = z
+  .string()
+  .trim()
+  .max(20, "Phone number is too long")
+  .refine((v) => v === "" || /^[+\d][\d\s-]{6,18}$/.test(v), "Enter a valid phone number")
+  .default("");
+const addressField = z.string().trim().max(200, "Keep this under 200 characters").default("");
+const deliveryDateField = z
+  .string()
+  .refine((d) => d === "" || /^\d{4}-\d{2}-\d{2}$/.test(d), "Choose a valid date")
+  .default("");
+const notesField = z.string().trim().max(500, "Keep the notes under 500 characters").default("");
+// Optional furniture photos: only URLs that /api/upload returned.
+const photosField = z
+  .array(z.string().regex(RECEIPT_URL_RE, "Invalid photo"))
+  .max(MAX_ORDER_PHOTOS, `Add at most ${MAX_ORDER_PHOTOS} photos`)
+  .default([]);
+
 export const orderSchema = z
   .object({
-    customerName: z.string().trim().min(2, "Enter the customer's name").max(80, "Keep this under 80 characters"),
-    customerPhone: z
-      .string()
-      .trim()
-      .max(20, "Phone number is too long")
-      .refine((v) => v === "" || /^[+\d][\d\s-]{6,18}$/.test(v), "Enter a valid phone number")
-      .default(""),
-    address: z.string().trim().max(200, "Keep this under 200 characters").default(""),
+    customerName: customerNameField,
+    customerPhone: customerPhoneField,
+    address: addressField,
     items: z.array(itemSchema).min(1, "Add at least one item").max(50, "Too many items"),
     discount: rupeeField({ label: "discount" }).default(0),
     advance: rupeeField({ label: "advance" }).default(0),
@@ -58,16 +73,9 @@ export const orderSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the order date")
       .refine((d) => d <= todayKarachi(), "The order date can't be in the future"),
-    deliveryDate: z
-      .string()
-      .refine((d) => d === "" || /^\d{4}-\d{2}-\d{2}$/.test(d), "Choose a valid date")
-      .default(""),
-    notes: z.string().trim().max(500, "Keep the notes under 500 characters").default(""),
-    // Optional furniture photos: only URLs that /api/upload returned.
-    photos: z
-      .array(z.string().regex(RECEIPT_URL_RE, "Invalid photo"))
-      .max(MAX_ORDER_PHOTOS, `Add at most ${MAX_ORDER_PHOTOS} photos`)
-      .default([]),
+    deliveryDate: deliveryDateField,
+    notes: notesField,
+    photos: photosField,
   })
   .superRefine((v, ctx) => {
     const total = v.items.reduce((s, it) => s + lineTotal(it), 0);
@@ -87,3 +95,40 @@ export const orderSchema = z
       ctx.addIssue({ code: "custom", path: ["deliveryDate"], message: "Delivery can't be before the order date" });
     }
   });
+
+/**
+ * Editing an existing order (owner only): customer, items, discount, delivery date, notes, photos. The order date, the
+ * payments and the status are NOT edited here. `received` = what the customer has already paid, `orderDate` = the order's
+ * own day ("yyyy-MM-dd"). The new net amount can never be lower than what was already received.
+ */
+export function orderEditSchema({ received = 0, orderDate = "" } = {}) {
+  return z
+    .object({
+      customerName: customerNameField,
+      customerPhone: customerPhoneField,
+      address: addressField,
+      items: z.array(itemSchema).min(1, "Add at least one item").max(50, "Too many items"),
+      discount: rupeeField({ label: "discount" }).default(0),
+      deliveryDate: deliveryDateField,
+      notes: notesField,
+      photos: photosField,
+    })
+    .superRefine((v, ctx) => {
+      const total = v.items.reduce((s, it) => s + lineTotal(it), 0);
+      const net = total - v.discount;
+      if (v.discount > total) {
+        ctx.addIssue({ code: "custom", path: ["discount"], message: "The discount can't be more than the total" });
+      } else if (net < 1) {
+        ctx.addIssue({ code: "custom", path: ["discount"], message: "The net amount must be at least Rs 1" });
+      } else if (net < received) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["items"],
+          message: `The new net amount (${formatPKR(net)}) can't be less than the ${formatPKR(received)} already received. Void a payment first if it was a mistake.`,
+        });
+      }
+      if (v.deliveryDate && orderDate && v.deliveryDate < orderDate) {
+        ctx.addIssue({ code: "custom", path: ["deliveryDate"], message: "Delivery can't be before the order date" });
+      }
+    });
+}

@@ -31,6 +31,8 @@ export default async function SettingsPage() {
   const s = await Settings.getSingleton();
   const initial = {
     shopName: s.shopName,
+    partnerAName: s.partnerAName || "Zohaib",
+    partnerBName: s.partnerBName || "Yousaf",
     receiptRequiredAbove: s.receiptRequiredAbove,
     approvalRequiredAbove: s.approvalRequiredAbove,
     openingCashBalance: s.openingCashBalance ?? 0,

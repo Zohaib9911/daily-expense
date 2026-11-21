@@ -1,9 +1,10 @@
-import { BarChart3, Banknote, ClipboardList, PackageCheck, Receipt, ScrollText, Truck, Users } from "lucide-react";
+import { BarChart3, Banknote, ClipboardList, Handshake, PackageCheck, Receipt, ScrollText, Truck, Users } from "lucide-react";
 import { buildActivityReport } from "@/lib/reports/activity";
 import { buildCashBook } from "@/lib/reports/cash-book";
 import { buildExpenseReport } from "@/lib/reports/expenses";
 import { buildOrderProfit } from "@/lib/reports/order-profit";
 import { buildOrderReport } from "@/lib/reports/orders";
+import { buildPartnerReport } from "@/lib/reports/partners";
 import { buildProfitLoss } from "@/lib/reports/profit-loss";
 import { buildStaffReport } from "@/lib/reports/staff";
 import { buildSupplierReport } from "@/lib/reports/suppliers";
@@ -17,7 +18,11 @@ export const REPORTS = {
   "order-profit": { title: "Order profit", blurb: "Profit or loss of each order: value minus the expenses entered for it.", icon: PackageCheck, build: buildOrderProfit },
   staff: { title: "Staff report", blurb: "Salary paid, advances given and recovered per person.", icon: Users, build: buildStaffReport },
   suppliers: { title: "Supplier report", blurb: "Purchases, payments and dues per supplier.", icon: Truck, build: buildSupplierReport },
+  partners: { title: "Partner accounts", blurb: "What each partner spent and received, transfers between you, balances and the company total.", icon: Handshake, build: buildPartnerReport, roles: ["admin", "manager"] },
   activity: { title: "Partner activity", blurb: "Entries, edits, voids and backdated entries per person.", icon: ScrollText, build: buildActivityReport, adminOnly: true },
 };
 
-export const reportsFor = (role) => Object.entries(REPORTS).filter(([, r]) => !r.adminOnly || role === "admin");
+/** May this role open the report? (`adminOnly`: owner only; `roles`: only those roles; otherwise everyone.) */
+export const canOpenReport = (def, role) => !(def.adminOnly && role !== "admin") && (!def.roles || def.roles.includes(role));
+
+export const reportsFor = (role) => Object.entries(REPORTS).filter(([, r]) => canOpenReport(r, role));
