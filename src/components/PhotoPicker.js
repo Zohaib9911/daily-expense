@@ -16,6 +16,7 @@ import { btnGhost } from "@/lib/ui";
 export default function PhotoPicker({ value = [], onChange, onBusyChange, max = 6, label = "Photos", hint, error }) {
   const toast = useToast();
   const [uploading, setUploading] = useState(0); // photos still on their way
+  const [status, setStatus] = useState(""); // what the current upload is doing
   const [problem, setProblem] = useState("");
   const camera = useRef(null);
   const gallery = useRef(null);
@@ -41,7 +42,7 @@ export default function PhotoPicker({ value = [], onChange, onBusyChange, max = 
     setUploading((n) => n + chosen.length);
     for (const file of chosen) {
       try {
-        const { url } = await uploadReceipt(file);
+        const { url } = await uploadReceipt(file, { onStatus: setStatus });
         const next = [...latest.current, url];
         latest.current = next;
         onChange(next);
@@ -93,6 +94,12 @@ export default function PhotoPicker({ value = [], onChange, onBusyChange, max = 
             </li>
           ))}
         </ul>
+      )}
+
+      {uploading > 0 && status && (
+        <p role="status" className="mb-2 text-sm text-slate-600">
+          {status}
+        </p>
       )}
 
       {!full && (

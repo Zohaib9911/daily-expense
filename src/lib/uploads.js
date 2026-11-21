@@ -28,9 +28,10 @@ export async function saveReceiptImage(buffer) {
   const ym = formatInTimeZone(new Date(), TIMEZONE, "yyyy/MM");
   const id = crypto.randomBytes(16).toString("hex");
 
-  const base = () => sharp(buffer, { failOn: "error" }).rotate().flatten({ background: "#ffffff" });
-  const full = base().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 78 });
-  const thumb = base().resize({ width: 240, withoutEnlargement: true }).jpeg({ quality: 70 });
+  // limitInputPixels stops a huge or malicious picture from using all the server's memory; mozjpeg makes smaller files.
+  const base = () => sharp(buffer, { failOn: "error", limitInputPixels: 100_000_000 }).rotate().flatten({ background: "#ffffff" });
+  const full = base().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 76, mozjpeg: true });
+  const thumb = base().resize({ width: 240, withoutEnlargement: true }).jpeg({ quality: 68, mozjpeg: true });
 
   if (r2Enabled()) {
     // Cloudflare R2: both sizes go to the bucket (inside the app's folder); nothing is kept on this server's disk.

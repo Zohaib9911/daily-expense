@@ -40,7 +40,7 @@ export async function GET(_req, { params }) {
     headers: {
       "Content-Type": TYPES[ext],
       "Content-Length": String(data.length),
-      "Cache-Control": "private, max-age=86400", // never cached by shared proxies/CDNs
+      "Cache-Control": "private, max-age=31536000, immutable", // file names are random and never reused, so the phone keeps them; never cached by shared proxies/CDNs
       "X-Content-Type-Options": "nosniff",
     },
   });

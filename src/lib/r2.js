@@ -23,6 +23,8 @@ let client;
 function s3() {
   client ??= new S3Client({
     region: "auto",
+    maxAttempts: 4, // the SDK retries a failed or throttled request itself
+    requestHandler: { connectionTimeout: 5000, requestTimeout: 25000 }, // fail in 25 s with a clear error instead of hanging
     endpoint: `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
     credentials: { accessKeyId: env("R2_ACCESS_KEY_ID"), secretAccessKey: env("R2_SECRET_ACCESS_KEY") },
   });

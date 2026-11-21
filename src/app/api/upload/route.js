@@ -37,7 +37,8 @@ export async function POST(req) {
   try {
     return NextResponse.json(await saveReceiptImage(buffer));
   } catch (e) {
-    console.error("Receipt upload failed:", e);
-    return err("Could not save the photo. Please try again.", 500);
+    console.error("Photo upload failed:", e?.name, e?.message);
+    // 503 (not 500) so the browser knows it is worth trying again
+    return err("The photo could not be stored. Please try again in a moment.", 503);
   }
 }

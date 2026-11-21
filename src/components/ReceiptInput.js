@@ -15,6 +15,7 @@ import { btnGhost } from "@/lib/ui";
 export default function ReceiptInput({ value, onChange, required, error, label = "Receipt photo" }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(""); // what the upload is doing right now
   const [problem, setProblem] = useState("");
   const camera = useRef(null);
   const gallery = useRef(null);
@@ -26,7 +27,7 @@ export default function ReceiptInput({ value, onChange, required, error, label =
     setProblem("");
     setBusy(true);
     try {
-      const { url } = await uploadReceipt(file);
+      const { url } = await uploadReceipt(file, { onStatus: setStatus });
       onChange(url);
     } catch (err) {
       setProblem(err.message);
@@ -64,7 +65,7 @@ export default function ReceiptInput({ value, onChange, required, error, label =
         <div className="grid grid-cols-2 gap-3">
           <button type="button" disabled={busy} onClick={() => camera.current?.click()} className={`${btnGhost} min-h-14 flex-col`}>
             {busy ? <Loader2 size={22} className="animate-spin" /> : <Camera size={22} />}
-            {busy ? "Uploading..." : "Take photo"}
+            {busy ? status || "Uploading..." : "Take photo"}
           </button>
           <button type="button" disabled={busy} onClick={() => gallery.current?.click()} className={`${btnGhost} min-h-14 flex-col`}>
             <ImagePlus size={22} />

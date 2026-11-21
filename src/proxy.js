@@ -31,5 +31,7 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // /api/upload is left out on purpose: the proxy would copy the whole photo into memory (and cuts it at 10 MB, which broke big
+  // uploads). The route itself still requires a signed-in admin/manager (requireRole), so it is not unprotected.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/upload).*)"],
 };
