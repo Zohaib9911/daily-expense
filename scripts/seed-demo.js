@@ -30,7 +30,7 @@ import { fromZonedTime } from "date-fns-tz";
 import { TIMEZONE, dayKey, todayKarachi } from "../src/lib/dates.js";
 import {
   User, Order, Payment, Expense, Supplier, MaterialPurchase, SupplierPayment,
-  Staff, Attendance, StaffAdvance, SalaryPayment, DailyClosing, AuditLog, Settings, PartnerEntry,
+  Staff, Attendance, StaffAdvance, SalaryPayment, DailyClosing, AuditLog, Settings, PartnerEntry, PersonalEntry,
 } from "../src/models/index.js";
 
 /* ------------------------------------------------------------------ guards */
@@ -708,6 +708,27 @@ async function main() {
         { type, partner, toPartner: type === "transfer" ? (partner === "a" ? "b" : "a") : undefined, amount, date: t.date, title },
         { by: partner === "a" ? ownerU : managerU, createdAt: t.createdAt }
       );
+    }
+  }
+
+  /* ----- the owner's personal account: an opening balance, money taken from the shop, everyday spending ----- */
+  {
+    const entries = [
+      // [days ago, type, amount, title]
+      [58, "income", 150000, "Opening balance"],
+      [50, "expense", 12000, "House groceries"],
+      [43, "expense", 5500, "Petrol"],
+      [35, "income", 80000, "Money taken from the shop"],
+      [30, "expense", 18000, "Children's school fee"],
+      [22, "expense", 3200, "Mobile and internet bill"],
+      [15, "expense", 26000, "Family expenses"],
+      [8, "income", 40000, "Money taken from the shop"],
+      [5, "expense", 4500, "Petrol and car wash"],
+      [2, "expense", 9800, "Groceries"],
+    ];
+    for (const [ago, type, amount, title] of entries) {
+      const t = entryTimes(addDays(TODAY, -ago), false);
+      await make(PersonalEntry, { type, amount, date: t.date, title }, { by: ownerU, createdAt: t.createdAt });
     }
   }
 

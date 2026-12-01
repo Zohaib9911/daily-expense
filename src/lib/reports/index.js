@@ -1,10 +1,11 @@
-import { BarChart3, Banknote, ClipboardList, Handshake, PackageCheck, Receipt, ScrollText, Truck, Users } from "lucide-react";
+import { BarChart3, Banknote, ClipboardList, Handshake, PackageCheck, PiggyBank, Receipt, ScrollText, Truck, Users } from "lucide-react";
 import { buildActivityReport } from "@/lib/reports/activity";
 import { buildCashBook } from "@/lib/reports/cash-book";
 import { buildExpenseReport } from "@/lib/reports/expenses";
 import { buildOrderProfit } from "@/lib/reports/order-profit";
 import { buildOrderReport } from "@/lib/reports/orders";
 import { buildPartnerReport } from "@/lib/reports/partners";
+import { buildPersonalReport } from "@/lib/reports/personal";
 import { buildProfitLoss } from "@/lib/reports/profit-loss";
 import { buildStaffReport } from "@/lib/reports/staff";
 import { buildSupplierReport } from "@/lib/reports/suppliers";
@@ -19,6 +20,7 @@ export const REPORTS = {
   staff: { title: "Staff report", blurb: "Salary paid, advances given and recovered per person.", icon: Users, build: buildStaffReport },
   suppliers: { title: "Supplier report", blurb: "Purchases, payments and dues per supplier.", icon: Truck, build: buildSupplierReport },
   partners: { title: "Partner accounts", blurb: "What each partner spent and received, transfers between you, balances and the company total.", icon: Handshake, build: buildPartnerReport, roles: ["admin", "manager"] },
+  personal: { title: "Personal account", blurb: "Your own sheet: money added, money spent and the balance in your personal account.", icon: PiggyBank, build: buildPersonalReport, adminOnly: true },
   activity: { title: "Partner activity", blurb: "Entries, edits, voids and backdated entries per person.", icon: ScrollText, build: buildActivityReport, adminOnly: true },
 };
 

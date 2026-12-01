@@ -9,6 +9,7 @@ import {
   Handshake,
   House,
   Package,
+  PiggyBank,
   Receipt,
   ScrollText,
   Settings,
@@ -37,6 +38,7 @@ export const ROUTES = [
   { key: "advances", href: "/advances", label: "Staff Advances", title: "Staff Advances", icon: Wallet },
   { key: "closing", href: "/closing", label: "Daily Closing", title: "Daily Closing", icon: CalendarCheck },
   { key: "partners", href: "/partners", label: "Partner Accounts", title: "Partner Accounts", icon: Handshake, roles: WRITER_ROLES },
+  { key: "personal", href: "/personal", label: "Personal Account", title: "Personal Account", icon: PiggyBank, roles: ADMIN },
   { key: "reports", href: "/reports", label: "Reports", title: "Reports", icon: BarChart3 },
   { key: "approvals", href: "/approvals", label: "Approvals", title: "Approvals", icon: CheckCircle2, roles: ADMIN },
   { key: "audit", href: "/audit-log", label: "Audit Log", title: "Audit Log", icon: ScrollText, roles: ADMIN },
@@ -56,6 +58,7 @@ const EXTRA_TITLES = [
   { href: "/suppliers/pay", title: "Pay Supplier" },
   { href: "/materials/new", title: "Buy Material" },
   { href: "/partners/new", title: "Partner Entry" },
+  { href: "/personal/new", title: "Personal Entry" },
 ];
 
 // The "+" sheet. Create flows live at <module>/new.
@@ -73,7 +76,7 @@ export const QUICK_ACTIONS = [
 // Order of items in the phone "More" menu.
 const MORE_KEYS = [
   "payments", "staff", "advances", "suppliers", "materials", "closing",
-  "partners", "reports", "approvals", "audit", "settings",
+  "partners", "personal", "reports", "approvals", "audit", "settings",
 ];
 
 const allowed = (item, role) => !item.roles || item.roles.includes(role);

@@ -6,12 +6,12 @@ import EmptyState from "@/components/ui/EmptyState";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { requirePageRole } from "@/lib/auth-helpers";
 import connectDB from "@/lib/db";
-import { dayRange, formatDate } from "@/lib/dates";
+import { formatDate } from "@/lib/dates";
 import { formatPKR } from "@/lib/format";
 import { WRITER_ROLES } from "@/lib/nav";
 import { getPartnerNames, partnerTotals } from "@/lib/partners";
-import { addMonths, currentMonth, monthRange } from "@/lib/salary";
 import { btnGhost, btnPrimary, inputClass } from "@/lib/ui";
+import { resolvePeriod } from "@/lib/period";
 import { PARTNER_ENTRY_TYPES } from "@/lib/validation/partner";
 import PartnerEntry from "@/models/PartnerEntry";
 
@@ -19,30 +19,12 @@ export const metadata = { title: "Partner Accounts" };
 
 const PAGE_SIZE = 25;
 const one = (v) => (Array.isArray(v) ? v[0] : v);
-const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const TYPE = {
   expense: { label: "Spent", icon: Receipt, bg: "bg-red-50 text-red-600", money: "out" },
   income: { label: "Received", icon: HandCoins, bg: "bg-green-50 text-green-600", money: "in" },
   transfer: { label: "Transfer", icon: ArrowRightLeft, bg: "bg-blue-50 text-blue-900", money: "neutral" },
 };
-
-/** ?range=all (default) | month | last | custom&from&to  ->  { range, match, label } */
-function resolveRange(sp) {
-  const r = one(sp.range);
-  if (r === "month" || r === "last") {
-    const m = r === "month" ? currentMonth() : addMonths(currentMonth(), -1);
-    const { start, end } = monthRange(m);
-    return { range: r, match: { date: { $gte: start, $lt: end } }, label: r === "month" ? "This month" : "Last month" };
-  }
-  const from = one(sp.from);
-  const to = one(sp.to);
-  if (r === "custom" && KEY_RE.test(from || "") && KEY_RE.test(to || "")) {
-    const [a, b] = from <= to ? [from, to] : [to, from];
-    return { range: "custom", from: a, to: b, match: { date: { $gte: dayRange(a).start, $lt: dayRange(b).end } }, label: `${formatDate(dayRange(a).start)} to ${formatDate(dayRange(b).start)}` };
-  }
-  return { range: "all", match: {}, label: "All time" };
-}
 
 function Stat({ label, children, hint }) {
   return (
@@ -103,7 +85,7 @@ export default async function PartnersPage({ searchParams }) {
   await requirePageRole(WRITER_ROLES);
   await connectDB();
 
-  const rng = resolveRange(sp);
+  const rng = resolvePeriod(sp);
   const type = PARTNER_ENTRY_TYPES.includes(one(sp.type)) ? one(sp.type) : "";
   const partner = ["a", "b"].includes(one(sp.partner)) ? one(sp.partner) : "";
   const page = Math.max(1, parseInt(one(sp.page), 10) || 1);
