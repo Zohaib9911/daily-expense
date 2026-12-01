@@ -8,7 +8,7 @@ import Card from "@/components/ui/Card";
 import ReceiptInput from "@/components/ReceiptInput";
 import { useToast } from "@/components/ui/Toast";
 import { useResetWhenHidden, useSubmitGuard } from "@/lib/use-submit-guard";
-import { createPartnerEntry } from "./actions";
+import { createPartnerEntry, updatePartnerEntry } from "./actions";
 import { formatPKR } from "@/lib/format";
 import { btnPrimary, inputClass } from "@/lib/ui";
 import { otherPartner, partnerEntrySchema } from "@/lib/validation/partner";
@@ -28,14 +28,18 @@ function FieldError({ message }) {
   ) : null;
 }
 
-/** Add one entry to the partners' books. `names` = { a, b }. */
-export default function PartnerEntryForm({ names, initialType = "expense", defaultPartner = "", today }) {
+/**
+ * Add one entry to the partners' books (mode "create"), or change one (mode "edit", OWNER only: pass entryId and `initial`).
+ * `names` = { a, b }.
+ */
+export default function PartnerEntryForm({ names, initialType = "expense", defaultPartner = "", today, mode = "create", entryId, initial }) {
+  const editing = mode === "edit";
   const router = useRouter();
   const toast = useToast();
   const guard = useSubmitGuard();
   const [serverError, setServerError] = useState("");
 
-  const defaults = { type: initialType, partner: defaultPartner, amount: "", date: today, title: "", note: "", receiptUrl: "" };
+  const defaults = editing ? initial : { type: initialType, partner: defaultPartner, amount: "", date: today, title: "", note: "", receiptUrl: "" };
   const {
     register,
     handleSubmit,
@@ -52,7 +56,7 @@ export default function PartnerEntryForm({ names, initialType = "expense", defau
   // Hidden after a successful save (browser Back / Next keeps pages alive): start clean next time.
   useResetWhenHidden(guard, () => {
     setServerError("");
-    reset();
+    if (!editing) reset();
   });
 
   const whoLabel = type === "expense" ? "Who paid?" : type === "income" ? "Whose account received it?" : "Who is sending the money?";
@@ -61,11 +65,11 @@ export default function PartnerEntryForm({ names, initialType = "expense", defau
 
   async function onSubmit(values) {
     setServerError("");
-    const res = await guard.run(() => createPartnerEntry(values));
+    const res = await guard.run(() => (editing ? updatePartnerEntry(entryId, values) : createPartnerEntry(values)));
     if (!res) return; // a second tap while the first save is still running
     if (res?.ok) {
-      toast.success("Entry saved");
-      router.push("/partners");
+      toast.success(editing ? "Entry updated" : "Entry saved");
+      router.push(editing ? `/partners/${entryId}` : "/partners");
       router.refresh();
       return;
     }
@@ -186,7 +190,7 @@ export default function PartnerEntryForm({ names, initialType = "expense", defau
 
       <button type="submit" disabled={isSubmitting || guard.busy} className={`${btnPrimary} min-h-14 w-full text-base`}>
         {(isSubmitting || guard.busy) && <Loader2 size={18} className="animate-spin" />}
-        {isSubmitting || guard.busy ? "Saving..." : "Save entry"}
+        {isSubmitting || guard.busy ? "Saving..." : editing ? "Save changes" : "Save entry"}
       </button>
     </form>
   );

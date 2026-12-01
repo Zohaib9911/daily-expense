@@ -1,12 +1,14 @@
 import mongoose from "mongoose";
 import { notFound } from "next/navigation";
-import { ArrowRightLeft, HandCoins, Receipt } from "lucide-react";
+import Link from "next/link";
+import { ArrowRightLeft, HandCoins, Pencil, Receipt } from "lucide-react";
 import Card from "@/components/ui/Card";
 import MoneyText from "@/components/ui/MoneyText";
 import StatusBadge from "@/components/ui/StatusBadge";
 import AuditHistory from "@/components/AuditHistory";
 import VoidRecordButton from "@/components/VoidRecordButton";
 import { requirePageRole } from "@/lib/auth-helpers";
+import { btnGhost } from "@/lib/ui";
 import connectDB from "@/lib/db";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatPKR } from "@/lib/format";
@@ -35,7 +37,7 @@ function Row({ label, children }) {
 
 export default async function PartnerEntryPage({ params }) {
   const { id } = await params;
-  await requirePageRole(WRITER_ROLES);
+  const user = await requirePageRole(WRITER_ROLES);
   if (!mongoose.isValidObjectId(id)) notFound();
 
   await connectDB();
@@ -119,6 +121,16 @@ export default async function PartnerEntryPage({ params }) {
             <img src={e.receiptUrl} alt="Receipt" className="max-h-[70dvh] w-full rounded-xl bg-slate-100 object-contain" />
           </a>
         </Card>
+      )}
+
+      {user.role === "admin" && !e.isVoided && (
+        <Link href={`/partners/${id}/edit`} className={`${btnGhost} min-h-12 w-full`}>
+          <Pencil size={18} />
+          Edit this entry
+        </Link>
+      )}
+      {user.role !== "admin" && !e.isVoided && (
+        <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">Only the owner can change an entry after it is saved. Ask the owner if something needs correcting.</p>
       )}
 
       {!e.isVoided && (
